@@ -1,0 +1,64 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'owners-game-github-kit.zip'
+      - '.github/workflows/android-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Extract project bundle
+        run: |
+          mkdir -p build-src
+          unzip -o owners-game-github-kit.zip -d build-src
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install dependencies
+        working-directory: build-src
+        run: npm install
+
+      - name: Build React app
+        working-directory: build-src
+        run: npm run build
+
+      - name: Generate Android project
+        working-directory: build-src
+        run: npx cap add android
+
+      - name: Sync web app to Android
+        working-directory: build-src
+        run: npx cap sync android
+
+      - name: Build debug APK
+        working-directory: build-src/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: owners-game-debug-apk
+          path: build-src/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
